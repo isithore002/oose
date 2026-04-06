@@ -1,0 +1,24 @@
+
+> railway-reservation@0.1.0 build
+> next build
+
+▲ Next.js 16.2.1 (Turbopack)
+
+  Creating an optimized production build ...
+
+> Build error occurred
+Error: Turbopack build failed with 1 errors:
+./src/app/api/trains/search/route.ts:1:1
+Export createRouteHandlerClient doesn't exist in target module
+[31m[1m>[0m [90m1 |[0m [36mimport[0m { createRouteHandlerClient } [36mfrom[0m [32m'@supabase/auth-helpers-nextjs'[0m
+  [90m  |[0m [31m[1m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+  [90m2 |[0m [36mimport[0m { cookies } [36mfrom[0m [32m'next/headers'[0m
+  [90m3 |[0m [36mimport[0m { [33mNextResponse[0m } [36mfrom[0m [32m'next/server'[0m
+  [90m4 |[0m
+
+The export createRouteHandlerClient was not found in module [project]/node_modules/@supabase/auth-helpers-nextjs/dist/module/index.js [app-route] (ecmascript).
+Did you mean to import createBrowserClient?
+All exports of the module are statically known (It doesn't have dynamic exports). So it's known statically that the requested export doesn't exist.
+
+
+    at <unknown> (./src/app/api/trains/search/route.ts:1:1)
