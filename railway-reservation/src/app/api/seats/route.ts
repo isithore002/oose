@@ -17,7 +17,7 @@ export async function GET(req: Request) {
       .select('seat_number')
       .eq('train_id', trainId)
       .eq('journey_date', date)
-      .neq('status', 'cancelled')
+      .eq('status', 'confirmed')
 
     if (error) return NextResponse.json({ error: error.message }, { status: 500 })
 

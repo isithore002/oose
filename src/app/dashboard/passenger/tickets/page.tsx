@@ -184,6 +184,7 @@ export default function MyTicketsPage() {
                   <div className="text-center">
                     <p className="text-gray-600 text-[10px] uppercase font-bold tracking-widest mb-1">Passenger</p>
                     <p className="text-gray-300 text-sm font-medium">{b.passenger_name}</p>
+                    <p className="text-gray-500 text-xs mt-1">Seat: {b.seat_number || 'General'}</p>
                   </div>
                   
                   <div className="text-right">

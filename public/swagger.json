@@ -1,0 +1,828 @@
+{
+  "openapi": "3.0.0",
+  "info": {
+    "title": "Railway Reservation System API",
+    "version": "1.0.0",
+    "description": "A comprehensive railway reservation system built with OOSE principles. Features include train search, booking management, payment integration, and role-based access control.",
+    "contact": {
+      "name": "API Support",
+      "email": "support@vanlangtour.com"
+    },
+    "license": {
+      "name": "MIT",
+      "url": "https://opensource.org/licenses/MIT"
+    }
+  },
+  "servers": [
+    {
+      "url": "http://localhost:3000/api",
+      "description": "Development server"
+    }
+  ],
+  "tags": [
+    {
+      "name": "Trains",
+      "description": "Train search and management endpoints"
+    },
+    {
+      "name": "Bookings",
+      "description": "Booking creation, retrieval, and cancellation"
+    },
+    {
+      "name": "Payment",
+      "description": "Payment processing with Razorpay"
+    },
+    {
+      "name": "Admin",
+      "description": "Admin-only train management"
+    },
+    {
+      "name": "Agent",
+      "description": "Ticket agent operations"
+    },
+    {
+      "name": "Manager",
+      "description": "Manager analytics and reports"
+    },
+    {
+      "name": "Tours",
+      "description": "Tour package management"
+    }
+  ],
+  "paths": {
+    "/trains/search": {
+      "get": {
+        "tags": ["Trains"],
+        "summary": "Search trains between source and destination",
+        "description": "Returns a list of available trains for a given route",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "source",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Source station/city"
+          },
+          {
+            "in": "query",
+            "name": "destination",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Destination station/city"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List of available trains",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "trains": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Train"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Missing required parameters"
+          }
+        }
+      }
+    },
+    "/trains/status": {
+      "get": {
+        "tags": ["Trains"],
+        "summary": "Get train status by train number",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "trainNumber",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Train number to check status"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Train status information",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Train"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Train not found"
+          }
+        }
+      }
+    },
+    "/bookings/create": {
+      "post": {
+        "tags": ["Bookings"],
+        "summary": "Create a new booking",
+        "security": [{"bearerAuth": []}],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateBookingRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Booking created successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Booking"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input or no available seats"
+          },
+          "401": {
+            "description": "Unauthorized"
+          }
+        }
+      }
+    },
+    "/bookings/mine": {
+      "get": {
+        "tags": ["Bookings"],
+        "summary": "Get all bookings for current user",
+        "security": [{"bearerAuth": []}],
+        "responses": {
+          "200": {
+            "description": "List of user's bookings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "bookings": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Booking"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          }
+        }
+      }
+    },
+    "/bookings/cancel": {
+      "post": {
+        "tags": ["Bookings"],
+        "summary": "Cancel a booking",
+        "security": [{"bearerAuth": []}],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "bookingId": {
+                    "type": "string"
+                  }
+                },
+                "required": ["bookingId"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Booking cancelled successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "refundAmount": {
+                      "type": "number"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Booking cannot be cancelled"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Booking not found"
+          }
+        }
+      }
+    },
+    "/bookings/seats": {
+      "get": {
+        "tags": ["Bookings"],
+        "summary": "Get available seats for a train",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "trainId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Available seats information",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "availableSeats": {
+                      "type": "number"
+                    },
+                    "totalSeats": {
+                      "type": "number"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/payment/create-order": {
+      "post": {
+        "tags": ["Payment"],
+        "summary": "Create Razorpay order for booking",
+        "security": [{"bearerAuth": []}],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "amount": {
+                    "type": "number"
+                  },
+                  "bookingId": {
+                    "type": "string"
+                  }
+                },
+                "required": ["amount", "bookingId"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Razorpay order created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "orderId": {
+                      "type": "string"
+                    },
+                    "amount": {
+                      "type": "number"
+                    },
+                    "currency": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          }
+        }
+      }
+    },
+    "/payment/verify": {
+      "post": {
+        "tags": ["Payment"],
+        "summary": "Verify Razorpay payment signature",
+        "security": [{"bearerAuth": []}],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "orderId": {
+                    "type": "string"
+                  },
+                  "paymentId": {
+                    "type": "string"
+                  },
+                  "signature": {
+                    "type": "string"
+                  },
+                  "bookingId": {
+                    "type": "string"
+                  }
+                },
+                "required": ["orderId", "paymentId", "signature", "bookingId"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Payment verified successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid signature"
+          }
+        }
+      }
+    },
+    "/admin/trains": {
+      "get": {
+        "tags": ["Admin"],
+        "summary": "Get all trains (admin only)",
+        "security": [{"bearerAuth": []}],
+        "responses": {
+          "200": {
+            "description": "List of all trains",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "trains": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Train"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden - Admin access required"
+          }
+        }
+      },
+      "post": {
+        "tags": ["Admin"],
+        "summary": "Create a new train (admin only)",
+        "security": [{"bearerAuth": []}],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateTrainRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Train created successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Train"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden - Admin access required"
+          }
+        }
+      }
+    },
+    "/agent/bookings": {
+      "get": {
+        "tags": ["Agent"],
+        "summary": "Get all bookings (agent view)",
+        "security": [{"bearerAuth": []}],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "pnr",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Filter by PNR number"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List of bookings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "bookings": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Booking"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden - Agent access required"
+          }
+        }
+      }
+    },
+    "/manager/analytics": {
+      "get": {
+        "tags": ["Manager"],
+        "summary": "Get booking analytics (manager only)",
+        "security": [{"bearerAuth": []}],
+        "responses": {
+          "200": {
+            "description": "Analytics data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "totalBookings": {
+                      "type": "number"
+                    },
+                    "totalRevenue": {
+                      "type": "number"
+                    },
+                    "bookingsByStatus": {
+                      "type": "object"
+                    },
+                    "occupancyRate": {
+                      "type": "number"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden - Manager access required"
+          }
+        }
+      }
+    },
+    "/manager/reports": {
+      "get": {
+        "tags": ["Manager"],
+        "summary": "Get detailed reports (manager only)",
+        "security": [{"bearerAuth": []}],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "startDate",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "endDate",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Report data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "bookings": {
+                      "type": "array"
+                    },
+                    "revenue": {
+                      "type": "number"
+                    },
+                    "metrics": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden - Manager access required"
+          }
+        }
+      }
+    },
+    "/tours": {
+      "get": {
+        "tags": ["Tours"],
+        "summary": "Get all tour packages",
+        "responses": {
+          "200": {
+            "description": "List of tour packages",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "tours": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Tour"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "Supabase JWT token from authentication"
+      }
+    },
+    "schemas": {
+      "Train": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "train_number": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "destination": {
+            "type": "string"
+          },
+          "departure_time": {
+            "type": "string",
+            "format": "time"
+          },
+          "arrival_time": {
+            "type": "string",
+            "format": "time"
+          },
+          "total_seats": {
+            "type": "number"
+          },
+          "available_seats": {
+            "type": "number"
+          },
+          "fare_per_seat": {
+            "type": "number"
+          },
+          "duration": {
+            "type": "string",
+            "description": "Calculated journey duration"
+          },
+          "route": {
+            "type": "string",
+            "description": "Source → Destination"
+          },
+          "occupancy_percentage": {
+            "type": "number",
+            "description": "Percentage of seats occupied"
+          }
+        }
+      },
+      "Booking": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "pnr": {
+            "type": "string",
+            "pattern": "^PNR[A-Z0-9]{8}$"
+          },
+          "user_id": {
+            "type": "string"
+          },
+          "train_id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["pending", "waiting", "confirmed", "cancelled"]
+          },
+          "journey_date": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "total_fare": {
+            "type": "number"
+          },
+          "passenger_name": {
+            "type": "string"
+          },
+          "passenger_age": {
+            "type": "number"
+          },
+          "passenger_gender": {
+            "type": "string"
+          },
+          "seat_number": {
+            "type": "string",
+            "nullable": true
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "is_cancellable": {
+            "type": "boolean",
+            "description": "Calculated based on status and journey date"
+          },
+          "refund_amount": {
+            "type": "number",
+            "description": "Calculated refund amount if cancelled"
+          }
+        }
+      },
+      "CreateBookingRequest": {
+        "type": "object",
+        "required": ["trainId", "journeyDate", "passengerName", "passengerAge", "passengerGender"],
+        "properties": {
+          "trainId": {
+            "type": "string"
+          },
+          "journeyDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "passengerName": {
+            "type": "string"
+          },
+          "passengerAge": {
+            "type": "number",
+            "minimum": 0
+          },
+          "passengerGender": {
+            "type": "string",
+            "enum": ["Male", "Female", "Other"]
+          },
+          "seatNumber": {
+            "type": "string"
+          }
+        }
+      },
+      "CreateTrainRequest": {
+        "type": "object",
+        "required": ["train_number", "name", "source", "destination", "departure_time", "arrival_time", "total_seats", "fare_per_seat"],
+        "properties": {
+          "train_number": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "destination": {
+            "type": "string"
+          },
+          "departure_time": {
+            "type": "string",
+            "format": "time",
+            "example": "10:00"
+          },
+          "arrival_time": {
+            "type": "string",
+            "format": "time",
+            "example": "22:00"
+          },
+          "total_seats": {
+            "type": "number",
+            "minimum": 1
+          },
+          "fare_per_seat": {
+            "type": "number",
+            "minimum": 0
+          }
+        }
+      },
+      "Tour": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "duration": {
+            "type": "string"
+          },
+          "price": {
+            "type": "number"
+          },
+          "image_url": {
+            "type": "string"
+          },
+          "destinations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    }
+  }
+}

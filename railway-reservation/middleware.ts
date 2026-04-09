@@ -4,11 +4,20 @@ import { NextResponse, type NextRequest } from 'next/server'
 const ROLE_ROUTES: Record<string, string[]> = {
   '/dashboard/admin':   ['admin'],
   '/dashboard/manager': ['manager'],
-  '/dashboard/agent':   ['agent', 'admin'],
+  '/dashboard/ticketagent': ['agent', 'admin'],
   '/dashboard/passenger': ['passenger', 'agent', 'admin', 'manager'],
 }
 
 export async function middleware(request: NextRequest) {
+  if (request.nextUrl.pathname.startsWith('/dashboard/agent')) {
+    const redirectUrl = request.nextUrl.clone()
+    redirectUrl.pathname = request.nextUrl.pathname.replace(
+      '/dashboard/agent',
+      '/dashboard/ticketagent'
+    )
+    return NextResponse.redirect(redirectUrl)
+  }
+
   let supabaseResponse = NextResponse.next({ request })
 
   const supabase = createServerClient(
@@ -20,7 +29,7 @@ export async function middleware(request: NextRequest) {
           return request.cookies.getAll()
         },
         setAll(cookiesToSet) {
-          cookiesToSet.forEach(({ name, value, options }) => request.cookies.set(name, value))
+          cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value))
           supabaseResponse = NextResponse.next({ request })
           cookiesToSet.forEach(({ name, value, options }) =>
             supabaseResponse.cookies.set(name, value, options)

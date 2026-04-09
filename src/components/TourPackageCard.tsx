@@ -43,6 +43,9 @@ export default function TourPackageCard({ tour }: { tour: Tour }) {
           src={tour.image_url} 
           alt={tour.title} 
           className="absolute inset-0 w-full h-full object-cover transform group-hover:scale-105 transition-transform duration-700" 
+          onError={(e) => {
+            e.currentTarget.src = 'https://images.unsplash.com/photo-1474487548417-781cb71495f3?auto=format&fit=crop&q=80'
+          }}
         />
       ) : (
         <div className="absolute inset-0 w-full h-full bg-[#111]" />

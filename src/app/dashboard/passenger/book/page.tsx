@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { ChevronLeft, Share2, AlertTriangle, Train, Bookmark, Ticket, Settings, X, ChevronUp, ChevronDown } from 'lucide-react'
 import type { Train as TrainType } from '../page'
 import RazorpayButton from '@/components/RazorpayButton'
+import { supabase } from '@/lib/supabase'
 
 // Custom Barcode Graphic Component
 function BarcodeMock() {
@@ -39,6 +40,25 @@ function BookTrainContent() {
   // Confirmation Details
   const [bookingId, setBookingId] = useState('')
   const [pnr, setPnr] = useState('')
+  const [paymentStatus, setPaymentStatus] = useState<'idle' | 'processing' | 'success'>('idle')
+  const [paymentError, setPaymentError] = useState('')
+  const [userEmail, setUserEmail] = useState('')
+
+  function handleRazorpaySuccess(paymentId: string) {
+    if (selectedSeat) {
+      setTakenSeats(prev => (prev.includes(selectedSeat) ? prev : [...prev, selectedSeat]))
+    }
+    setPaymentStatus('success')
+    setTimeout(() => {
+      setStep('ticket')
+      setPaymentStatus('idle')
+    }, 1000)
+  }
+
+  function handleRazorpayFailure(error: string) {
+    setPaymentStatus('idle')
+    setPaymentError(error)
+  }
 
   useEffect(() => {
     async function fetchTrainAndSeats() {
@@ -66,6 +86,14 @@ function BookTrainContent() {
     fetchTrainAndSeats()
   }, [trainId, dateStr])
 
+  useEffect(() => {
+    async function fetchUserEmail() {
+      const { data } = await supabase.auth.getUser()
+      setUserEmail(data.user?.email || '')
+    }
+    fetchUserEmail()
+  }, [])
+
   async function handleCreateBooking() {
     if (!train || !selectedSeat || !passengerName) return
     setLoading(true)
@@ -89,6 +117,8 @@ function BookTrainContent() {
         const data = await res.json()
         setBookingId(data.booking.id)
         setPnr(data.booking.pnr)
+        setPaymentError('')
+        setPaymentStatus('idle')
         // Now safely show Razorpay modal
         setStep('payment')
       } else {
@@ -111,7 +141,7 @@ function BookTrainContent() {
   // -------------------------
   if (step === 'seatSelection' || step === 'details' || step === 'payment') {
     return (
-      <div className="min-h-screen bg-[#fef7f6] text-black font-serif pb-32">
+      <div className="min-h-screen bg-[#fef7f6] text-black font-serif pb-64 overflow-y-auto">
         {/* Header */}
         <div className="flex items-center justify-center p-6 relative">
           <button onClick={() => router.back()} className="absolute left-6">
@@ -274,19 +304,51 @@ function BookTrainContent() {
                    </div>
                 </div>
                 
-                <div className="p-6 font-sans flex flex-col items-center">
-                    <RazorpayButton 
-                        amount={train.fare_per_seat}
-                        bookingId={bookingId}
-                        passengerName={passengerName}
-                        email="test@example.com"
-                        onSuccess={(pid) => setStep('ticket')}
-                        onFailure={(err) => { alert(err); setStep('details'); }}
-                    />
-                    
-                    <button onClick={() => setStep('details')} className="mt-4 text-sm text-gray-500 font-bold hover:text-black">
-                      Cancel Payment
-                    </button>
+                <div className="p-6 font-sans flex flex-col items-center justify-center min-h-[400px]">
+                    {paymentStatus !== 'success' && (
+                        <>
+                            <p className="text-gray-500 mb-4 font-semibold text-lg text-center">
+                              Pay securely with Razorpay. Choose UPI inside checkout to show dynamic QR.
+                            </p>
+
+                            {paymentError && (
+                              <div className="w-full mb-4 bg-red-50 border border-red-100 text-red-600 rounded-lg p-3 text-sm text-center">
+                                {paymentError}
+                              </div>
+                            )}
+
+                            <div className="w-full">
+                              <RazorpayButton
+                                amount={train.fare_per_seat}
+                                bookingId={bookingId}
+                                passengerName={passengerName}
+                                email={userEmail}
+                                onSuccess={handleRazorpaySuccess}
+                                onFailure={handleRazorpayFailure}
+                              />
+                            </div>
+
+                            <button 
+                              onClick={() => setStep('details')}
+                              disabled={paymentStatus === 'processing'}
+                              className="mt-4 text-sm text-gray-500 font-semibold underline underline-offset-2 hover:text-[#111] disabled:opacity-50"
+                            >
+                              Cancel Payment
+                            </button>
+                        </>
+                    )}
+
+                    {paymentStatus === 'success' && (
+                        <div className="flex flex-col items-center">
+                            <div className="w-16 h-16 bg-green-500 text-white rounded-full flex items-center justify-center mb-4">
+                                <svg xmlns="http://www.w3.org/2000/svg" className="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
+                                </svg>
+                            </div>
+                            <p className="text-green-600 font-black text-xl mb-1">Payment Successful!</p>
+                            <p className="text-gray-500">Generating PNR...</p>
+                        </div>
+                    )}
                  </div>
               </div>
           </div>
@@ -298,6 +360,7 @@ function BookTrainContent() {
   // -------------------------
   // Render Ticket / Itinerary
   // -------------------------
+
   if (step === 'ticket') {
     return (
       <div className="min-h-screen bg-[#fef7f6] text-black font-serif pb-24 relative">
@@ -395,10 +458,18 @@ function BookTrainContent() {
 
         {/* Fixed Bottom Icon Nav */}
         <div className="fixed bottom-0 left-0 w-full bg-[#fef7f6] pt-4 pb-6 px-10 flex justify-between items-center border-t border-gray-200 text-black z-50">
-            <Train className="w-7 h-7" />
-            <Bookmark className="w-7 h-7 fill-black" />
-            <Ticket className="w-7 h-7" />
-            <Settings className="w-7 h-7" />
+            <button onClick={() => router.push('/dashboard/passenger')} aria-label="Go to passenger dashboard">
+              <Train className="w-7 h-7" />
+            </button>
+            <button onClick={() => router.push('/dashboard/passenger/tickets')} aria-label="Go to booking history">
+              <Bookmark className="w-7 h-7 fill-black" />
+            </button>
+            <button onClick={() => router.push('/dashboard/passenger/tickets')} aria-label="Go to my tickets">
+              <Ticket className="w-7 h-7" />
+            </button>
+            <button onClick={() => router.push('/')} aria-label="Go to home settings">
+              <Settings className="w-7 h-7" />
+            </button>
         </div>
       </div>
     )

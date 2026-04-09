@@ -34,6 +34,16 @@ export async function POST(req: Request) {
       status,
     } = body
 
+    // Fallback logic: Ensure user exists in public.users before booking
+    // This resolves missing auth triggers on Supabase side inserting into public users
+    const adminSupabase = SupabaseFactory.getServiceSupabase()
+    await adminSupabase.from('users').upsert({
+      id: session.user.id,
+      email: session.user.email,
+      full_name: session.user.user_metadata?.name || 'Passenger',
+      role: 'passenger'
+    }, { onConflict: 'id' }).select()
+
     // Service Layer: Delegate business logic to BookingService
     const booking = await container.bookingService.createBooking({
       userId: session.user.id,

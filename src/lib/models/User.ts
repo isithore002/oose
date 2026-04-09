@@ -39,6 +39,7 @@ export class User {
    * The User knows what dashboard path it should be redirected to.
    */
   get dashboardPath(): string {
+    if (this._role === 'agent') return '/dashboard/ticketagent'
     return `/dashboard/${this._role}`
   }
 
@@ -64,7 +65,7 @@ export class User {
     const ROUTE_ROLES: Record<string, UserRole[]> = {
       '/dashboard/admin':     ['admin'],
       '/dashboard/manager':   ['manager'],
-      '/dashboard/agent':     ['agent', 'admin'],
+      '/dashboard/ticketagent': ['agent', 'admin'],
       '/dashboard/passenger': ['passenger', 'agent', 'admin', 'manager'],
     }
 

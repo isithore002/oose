@@ -4,11 +4,26 @@ import { NextResponse, type NextRequest } from 'next/server'
 const ROLE_ROUTES: Record<string, string[]> = {
   '/dashboard/admin':   ['admin'],
   '/dashboard/manager': ['manager'],
-  '/dashboard/agent':   ['agent', 'admin'],
+  '/dashboard/ticketagent': ['agent', 'admin'],
   '/dashboard/passenger': ['passenger', 'agent', 'admin', 'manager'],
 }
 
+const LOGIN_BY_DASHBOARD_PREFIX: Record<string, string> = {
+  '/dashboard/admin': '/login/admin',
+  '/dashboard/manager': '/login/manager',
+  '/dashboard/ticketagent': '/login/ticket-agent',
+}
+
 export async function middleware(request: NextRequest) {
+  if (request.nextUrl.pathname.startsWith('/dashboard/agent')) {
+    const redirectUrl = request.nextUrl.clone()
+    redirectUrl.pathname = request.nextUrl.pathname.replace(
+      '/dashboard/agent',
+      '/dashboard/ticketagent'
+    )
+    return NextResponse.redirect(redirectUrl)
+  }
+
   let supabaseResponse = NextResponse.next({ request })
 
   const supabase = createServerClient(
@@ -20,7 +35,7 @@ export async function middleware(request: NextRequest) {
           return request.cookies.getAll()
         },
         setAll(cookiesToSet) {
-          cookiesToSet.forEach(({ name, value, options }) => request.cookies.set(name, value))
+          cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value))
           supabaseResponse = NextResponse.next({ request })
           cookiesToSet.forEach(({ name, value, options }) =>
             supabaseResponse.cookies.set(name, value, options)
@@ -34,7 +49,14 @@ export async function middleware(request: NextRequest) {
 
   // Not logged in → redirect to login
   if (!session && request.nextUrl.pathname.startsWith('/dashboard')) {
-    const loginUrl = new URL('/login', request.url)
+    const matchedDashboardPrefix = Object.keys(LOGIN_BY_DASHBOARD_PREFIX)
+      .find(prefix => request.nextUrl.pathname.startsWith(prefix))
+
+    const targetLoginPath = matchedDashboardPrefix
+      ? LOGIN_BY_DASHBOARD_PREFIX[matchedDashboardPrefix]
+      : '/login'
+
+    const loginUrl = new URL(targetLoginPath, request.url)
     loginUrl.searchParams.set('redirectTo', request.nextUrl.pathname)
     return NextResponse.redirect(loginUrl)
   }

@@ -13,15 +13,23 @@ import { SupabaseFactory, AuthenticationError } from '@/lib/supabaseServer'
 export const dynamic = 'force-dynamic'
 
 export async function POST(req: Request) {
-  const razorpay = new Razorpay({
-    key_id:     process.env.RAZORPAY_KEY_ID || 'dummy_key_id',
-    key_secret: process.env.RAZORPAY_KEY_SECRET || 'dummy_secret',
-  })
   try {
+    if (!process.env.RAZORPAY_KEY_ID || !process.env.RAZORPAY_KEY_SECRET) {
+      return NextResponse.json({ error: 'Razorpay keys are not configured' }, { status: 500 })
+    }
+
+    const razorpay = new Razorpay({
+      key_id: process.env.RAZORPAY_KEY_ID,
+      key_secret: process.env.RAZORPAY_KEY_SECRET,
+    })
+
     // Factory Pattern: Authenticated client creation
     const { session } = await SupabaseFactory.createAuthenticatedServerSupabase()
 
     const { amount, bookingId } = await req.json()
+    if (!bookingId || !amount || Number(amount) <= 0) {
+      return NextResponse.json({ error: 'Valid bookingId and amount are required' }, { status: 400 })
+    }
 
     const order = await razorpay.orders.create({
       amount: Math.round(amount * 100),

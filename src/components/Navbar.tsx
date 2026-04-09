@@ -4,19 +4,22 @@ import { usePathname } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { User, LogOut, Ticket } from 'lucide-react'
+import type { User as SupabaseUser, Session, AuthChangeEvent } from '@supabase/supabase-js'
 
 export default function Navbar() {
   const pathname = usePathname()
-  const [user, setUser] = useState<any>(null)
+  const [user, setUser] = useState<SupabaseUser | null>(null)
 
   useEffect(() => {
     // Initial session check
-    supabase.auth.getSession().then(({ data: { session } }: any) => {
+    const checkSession = async () => {
+      const { data: { session } } = await supabase.auth.getSession()
       setUser(session?.user ?? null)
-    })
+    }
+    checkSession()
 
     // Real-time listener
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event: any, session: any) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event: AuthChangeEvent, session: Session | null) => {
       setUser(session?.user ?? null)
     })
 
@@ -54,7 +57,7 @@ export default function Navbar() {
             </Link>
             <div className="flex items-center gap-3 bg-white/10 px-4 py-2 rounded-full border border-white/10">
                <User className="w-4 h-4 text-[#eebb69]" />
-               <span className="normal-case text-xs font-bold truncate max-w-[100px]">{user.email.split('@')[0]}</span>
+               <span className="normal-case text-xs font-bold truncate max-w-[100px]">{user.email?.split('@')[0] || 'User'}</span>
                <button onClick={handleLogout} title="Logout">
                  <LogOut className="w-4 h-4 hover:text-red-400 transition-colors" />
                </button>

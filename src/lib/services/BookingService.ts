@@ -61,22 +61,19 @@ export class BookingService {
     // Generate unique PNR using domain logic
     const pnr = Booking.generatePNR()
 
-    // Create booking via repository
+    // Persist booking through repository so it is available for later seat checks
     const booking = await this.bookingRepository.create({
       user_id: params.userId,
       train_id: params.trainId,
       journey_date: params.journeyDate,
+      status: params.status ?? 'waiting',
       passenger_name: params.passengerName,
       passenger_age: params.passengerAge,
       passenger_gender: params.passengerGender,
       pnr,
       total_fare: params.totalFare,
       seat_number: params.seatNumber,
-      status: params.status ?? 'waiting',
     })
-
-    // Update seat inventory
-    await this.trainRepository.decrementSeats(params.trainId)
 
     // Observer Pattern: Emit event for side effects
     this.eventBus.emit('booking:created', {
@@ -156,6 +153,7 @@ export class BookingService {
     if (!booking) throw new Error('Booking not found')
 
     booking.transitionTo('confirmed')
+    await this.trainRepository.decrementSeats(booking.trainId)
     await this.bookingRepository.updateStatus(bookingId, 'confirmed')
 
     this.eventBus.emit('booking:confirmed', { booking } as BookingEvent)

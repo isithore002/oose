@@ -10,6 +10,7 @@
  */
 
 import { createServerClient } from '@supabase/ssr'
+import { createClient } from '@supabase/supabase-js'
 import { cookies } from 'next/headers'
 
 /**
@@ -69,5 +70,16 @@ export class SupabaseFactory {
     }
 
     return { supabase, session }
+  }
+
+  /**
+   * Factory Pattern: Creates an admin-level Supabase client
+   * Bypasses Row Level Security (RLS) entirely by using the Service Role Key.
+   */
+  static getServiceSupabase() {
+    return createClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.SUPABASE_SERVICE_ROLE_KEY!
+    )
   }
 }
